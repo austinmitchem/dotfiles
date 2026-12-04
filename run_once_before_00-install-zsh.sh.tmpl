@@ -1,0 +1,112 @@
+{{- if ne .chezmoi.os "windows" -}}
+#!/usr/bin/env bash
+# Ensures zsh is installed and set as the login shell.
+
+set -euo pipefail
+
+log() { printf '\033[1;34m[zsh]\033[0m %s\n' "$*"; }
+err() { printf '\033[1;31m[zsh]\033[0m %s\n' "$*" >&2; }
+
+# Run a command as root (directly if already root, otherwise via sudo).
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        err "Need root privileges to run: $*  (sudo not found)"
+        return 1
+    fi
+}
+
+install_zsh() {
+    case "$(uname -s)" in
+        Darwin)
+            # zsh ships with macOS at /bin/zsh
+            err "zsh not found at /bin/zsh"
+            return 1
+            ;;
+        Linux)
+            if command -v apt-get >/dev/null 2>&1; then
+                as_root apt-get update -y
+                as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y zsh
+            elif command -v dnf >/dev/null 2>&1; then
+                as_root dnf install -y zsh
+            elif command -v yum >/dev/null 2>&1; then
+                as_root yum install -y zsh
+            elif command -v pacman >/dev/null 2>&1; then
+                as_root pacman -Sy --noconfirm --needed zsh
+            elif command -v zypper >/dev/null 2>&1; then
+                as_root zypper --non-interactive install zsh
+            elif command -v apk >/dev/null 2>&1; then
+                as_root apk add --no-cache zsh
+            else
+                err "No supported package manager found. Install zsh manually."
+                return 1
+            fi
+            ;;
+        *)
+            err "Unsupported OS: $(uname -s)"
+            return 1
+            ;;
+    esac
+}
+
+current_login_shell() {
+    local user
+    user="$(id -un)"
+    case "$(uname -s)" in
+        Darwin)
+            dscl . -read "/Users/$user" UserShell 2>/dev/null | awk '{print $2}'
+            ;;
+        *)
+            if command -v getent >/dev/null 2>&1; then
+                getent passwd "$user" | cut -d: -f7
+            else
+                awk -F: -v u="$user" '$1 == u {print $7}' /etc/passwd
+            fi
+            ;;
+    esac
+}
+
+# 1. Install zsh if missing.
+if command -v zsh >/dev/null 2>&1; then
+    log "zsh already installed: $(command -v zsh)"
+else
+    log "Installing zsh..."
+    install_zsh
+fi
+
+# Prefer the system zsh on macOS; otherwise whatever is on PATH.
+if [ "$(uname -s)" = "Darwin" ] && [ -x /bin/zsh ]; then
+    ZSH_PATH=/bin/zsh
+else
+    ZSH_PATH="$(command -v zsh)"
+fi
+
+# 2. Make sure zsh is listed as a valid login shell.
+if ! grep -qxF "$ZSH_PATH" /etc/shells 2>/dev/null; then
+    log "Adding $ZSH_PATH to /etc/shells"
+    echo "$ZSH_PATH" | as_root tee -a /etc/shells >/dev/null
+fi
+
+# 3. Switch the login shell.
+CURRENT_SHELL="$(current_login_shell || true)"
+if [ "$CURRENT_SHELL" = "$ZSH_PATH" ]; then
+    log "Login shell is already $ZSH_PATH"
+    exit 0
+fi
+
+log "Changing login shell from ${CURRENT_SHELL:-unknown} to $ZSH_PATH"
+USER_NAME="$(id -un)"
+if [ "$(id -u)" -eq 0 ]; then
+    chsh -s "$ZSH_PATH" "$USER_NAME"
+elif ! chsh -s "$ZSH_PATH" "$USER_NAME"; then
+    # chsh may fail non-interactively or under some PAM configs; retry as root.
+    log "chsh failed; retrying with sudo"
+    as_root chsh -s "$ZSH_PATH" "$USER_NAME" \
+        || as_root usermod --shell "$ZSH_PATH" "$USER_NAME"
+fi
+
+log "Done. Log out and back in (or restart your terminal/WSL) to use zsh."
+{{ end -}}

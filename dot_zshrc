@@ -1,9 +1,11 @@
 # Uncomment this and last line to profile zsh
 # zmodload zsh/zprof
 
-# Homebrew (must be early so PATH includes /opt/homebrew/bin for all tools below)
+# Homebrew (must be early so PATH includes brew's bin for all tools below)
 if [[ -f /opt/homebrew/bin/brew ]]; then
     eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -f /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 fi
 
 # Zinit

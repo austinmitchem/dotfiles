@@ -1,15 +1,86 @@
-{{- if eq .chezmoi.os "darwin" -}}
-#!/bin/bash
+{{- if or (eq .chezmoi.os "darwin") (eq .chezmoi.os "linux") -}}
+#!/usr/bin/env bash
+# Installs Homebrew (macOS and Linux) if missing, then everything in the Brewfile.
+
+set -euo pipefail
 
 readonly BREW_URL='https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh'
 readonly BREW_FILE='{{ .chezmoi.sourceDir }}/Brewfile'
 
-if command -v brew >/dev/null 2>&1; then
-    :
+log() { printf '\033[1;34m[packages]\033[0m %s\n' "$*"; }
+err() { printf '\033[1;31m[packages]\033[0m %s\n' "$*" >&2; }
+
+# Run a command as root (directly if already root, otherwise via sudo).
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        err "Need root privileges to run: $*  (sudo not found)"
+        return 1
+    fi
+}
+
+# Print the path to brew, checking PATH and then the standard install prefixes
+# (a fresh install is not on PATH yet).
+find_brew() {
+    local candidate
+    if command -v brew >/dev/null 2>&1; then
+        command -v brew
+        return 0
+    fi
+    for candidate in \
+        /opt/homebrew/bin/brew \
+        /usr/local/bin/brew \
+        /home/linuxbrew/.linuxbrew/bin/brew; do
+        if [ -x "$candidate" ]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# System packages Homebrew needs on Linux before it can install itself.
+install_linux_prerequisites() {
+    if command -v apt-get >/dev/null 2>&1; then
+        as_root apt-get update -y
+        as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential procps curl file git
+    elif command -v dnf >/dev/null 2>&1; then
+        as_root dnf install -y gcc gcc-c++ make procps-ng curl file git
+    elif command -v yum >/dev/null 2>&1; then
+        as_root yum install -y gcc gcc-c++ make procps-ng curl file git
+    elif command -v pacman >/dev/null 2>&1; then
+        as_root pacman -Sy --noconfirm --needed base-devel procps-ng curl file git
+    elif command -v zypper >/dev/null 2>&1; then
+        as_root zypper --non-interactive install gcc gcc-c++ make procps curl file git
+    else
+        err "No supported package manager found."
+        err "Install a compiler toolchain, procps, curl, file and git manually."
+        return 1
+    fi
+}
+
+# 1. Install Homebrew if missing.
+if BREW="$(find_brew)"; then
+    log "Homebrew already installed: $BREW"
 else
-    /bin/bash -c "$(curl -fsSL $BREW_URL)"
+    if [ "$(uname -s)" = "Linux" ]; then
+        log "Installing Homebrew prerequisites..."
+        install_linux_prerequisites
+    fi
+    log "Installing Homebrew..."
+    /bin/bash -c "$(curl -fsSL "$BREW_URL")"
+    if ! BREW="$(find_brew)"; then
+        err "Homebrew install finished but brew was not found."
+        exit 1
+    fi
 fi
 
-brew bundle --file="$BREW_FILE"
+# 2. Install everything in the Brewfile.
+log "Running brew bundle..."
+"$BREW" bundle --file="$BREW_FILE"
 
 {{ end -}}
