@@ -57,9 +57,6 @@
 [checkout]
 	defaultRemote = origin
 
-[credential]
-	helper = osxkeychain
-
 [diff]
 	tool = vscode
 
