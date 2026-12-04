@@ -1,6 +1,7 @@
 brew "chezmoi"
 brew "fnm"
 brew "git"
+brew "git-lfs"
 brew "jq"
 brew "starship"
 brew "yq"

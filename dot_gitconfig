@@ -59,12 +59,14 @@
 
 [diff]
 	tool = vscode
+	colorMoved = zebra
 
 [difftool "vscode"]
 	cmd = code --wait --diff --new-window $LOCAL $REMOTE
 
 [fetch]
 	prune = true
+	pruneTags = true
 
 [filter "lfs"]
 	clean = git-lfs clean -- %f
@@ -72,12 +74,21 @@
 	process = git-lfs filter-process
 	required = true
 
-[include]
-	path = ~/.gitconfig.local
-
 [init]
 	defaultBranch = main
 
 [push]
 	autoSetupRemote = true
 	default = simple
+	followTags = true
+
+[pull]
+	rebase = true
+
+[rebase]
+	autoStash = true
+	autoSquash = true
+	updateRefs = true
+
+[include]
+	path = ~/.gitconfig.local
