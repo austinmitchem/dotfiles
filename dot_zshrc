@@ -65,7 +65,7 @@ fi
 
 # fnm (Node version manager)
 if command -v fnm &>/dev/null; then
-    eval "$(fnm env --use-on-cd --corepack-enabled --version-file-strategy=recursive --shell zsh)"
+    eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
 fi
 
 # Default editor

@@ -3,7 +3,6 @@ alias rl='reload'
 alias dc='docker compose'
 alias ll='ls -al'
 alias cl='clear'
-alias cz='chezmoi'
 alias ppath='printf "%s\n" $path'
 alias kl='kubectl'
 alias rm-containers='docker container rm $(docker ps -aq)'
@@ -12,5 +11,14 @@ alias cdr='cd $(git rev-parse --show-toplevel)'
 alias git-root='cd $(git rev-parse --show-toplevel)'
 alias pip-clean='pip freeze | xargs pip uninstall -y'
 alias oc='opencode'
+
+cz() {
+  if [[ $1 == code ]]; then
+    shift
+    command code "$(command chezmoi source-path)" "$@"
+  else
+    command chezmoi "$@"
+  fi
+}
 
 [[ -f ~/.aliases.local ]] && source ~/.aliases.local
