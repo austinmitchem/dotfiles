@@ -89,6 +89,11 @@ setopt SHARE_HISTORY
 # Disable match_prev_cmd since it doesn't work with history configurations that alter history.
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 
+# Add ~/.local/bin to the PATH for user-installed binaries
+typeset -U path PATH
+path=("$HOME/.local/bin" $path)
+export PATH
+
 # Local configurations
 [[ -f ~/.secrets.local ]] && source ~/.secrets.local
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

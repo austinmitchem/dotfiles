@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# agent-init: bootstrap a personal, untracked .agents/ directory in a git project.
+#
+# Copies ~/.agents/project-template into <project>/.agents, creates the empty
+# document directories, generates INDEX.md, and adds the new paths to the
+# repository's .git/info/exclude so they never show up in `git status`.
+#
+# Never overwrites anything, never stages or commits, never edits tracked files.
+#
+# Usage: agent-init [--dry-run] [--claude] [project-directory]
+#   project-directory  Defaults to the root of the git repository containing $PWD.
+#   --dry-run          Print what would happen and change nothing.
+#   --claude           Also link CLAUDE.local.md -> .agents/AGENTS.md and
+#                      .claude/skills -> ../.agents/skills for Claude Code.
+#
+# Override the template location with AGENT_PROJECT_TEMPLATE.
+
+set -euo pipefail
+
+template_dir="${AGENT_PROJECT_TEMPLATE:-$HOME/.agents/project-template}"
+dry_run=false
+link_claude=false
+project_dir=""
+
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+fail() { echo "agent-init: $*" >&2; exit 1; }
+run() {
+  if $dry_run; then echo "would: $*"; else "$@"; fi
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) dry_run=true ;;
+    --claude) link_claude=true ;;
+    -h|--help) usage; exit 0 ;;
+    -*) fail "unknown option: $1 (see --help)" ;;
+    *) [ -z "$project_dir" ] || fail "only one project directory is allowed"; project_dir="$1" ;;
+  esac
+  shift
+done
+
+[ -d "$template_dir" ] || fail "template not found at $template_dir (has chezmoi applied?)"
+
+if [ -z "$project_dir" ]; then
+  project_dir="$(git rev-parse --show-toplevel 2>/dev/null)" || fail "not inside a git repository; pass a project directory"
+fi
+project_dir="$(cd "$project_dir" && pwd)"
+git -C "$project_dir" rev-parse --git-dir >/dev/null 2>&1 || fail "$project_dir is not a git repository"
+
+agents_dir="$project_dir/.agents"
+if [ -e "$agents_dir" ] || [ -L "$agents_dir" ]; then
+  fail "$agents_dir already exists; nothing changed"
+fi
+
+is_tracked() { [ -n "$(git -C "$project_dir" ls-files -- "$1")" ]; }
+is_tracked .agents && fail ".agents is tracked by this repository; refusing to create a personal copy"
+
+exclude_entries=(".agents/")
+claude_links=()
+if $link_claude; then
+  if [ -e "$project_dir/CLAUDE.local.md" ] || [ -L "$project_dir/CLAUDE.local.md" ] || is_tracked CLAUDE.local.md; then
+    echo "skip: CLAUDE.local.md already exists"
+  else
+    claude_links+=("CLAUDE.local.md|.agents/AGENTS.md")
+    exclude_entries+=("CLAUDE.local.md")
+  fi
+  if [ -L "$project_dir/.claude" ]; then
+    echo "warning: skip .claude/skills because .claude is a symlink (it would write outside this checkout)" >&2
+  elif [ -e "$project_dir/.claude/skills" ] || [ -L "$project_dir/.claude/skills" ] || is_tracked .claude/skills; then
+    echo "skip: .claude/skills already exists"
+  else
+    claude_links+=(".claude/skills|../.agents/skills")
+    exclude_entries+=(".claude/skills")
+  fi
+fi
+
+echo "project:  $project_dir"
+echo "template: $template_dir"
+
+run cp -R "$template_dir" "$agents_dir"
+run mkdir -p "$agents_dir/artifacts" "$agents_dir/decisions" "$agents_dir/plans" "$agents_dir/skills"
+
+for link in ${claude_links[@]+"${claude_links[@]}"}; do
+  link_path="${link%%|*}"
+  link_target="${link#*|}"
+  run mkdir -p "$(dirname "$project_dir/$link_path")"
+  run ln -s "$link_target" "$project_dir/$link_path"
+done
+
+# info/exclude lives in the common git directory, so it also covers worktrees.
+exclude_file="$(cd "$project_dir" && git rev-parse --path-format=absolute --git-path info/exclude)"
+for entry in "${exclude_entries[@]}"; do
+  if [ -f "$exclude_file" ] && grep -qxF "$entry" "$exclude_file"; then
+    echo "skip: $entry already in $exclude_file"
+  elif $dry_run; then
+    echo "would: append '$entry' to $exclude_file"
+  else
+    mkdir -p "$(dirname "$exclude_file")"
+    # Start each rule on its own line, even if the file lacks a final newline.
+    if [ -s "$exclude_file" ] && [ -n "$(tail -c 1 "$exclude_file")" ]; then
+      printf '\n' >> "$exclude_file"
+    fi
+    printf '%s\n' "$entry" >> "$exclude_file"
+  fi
+done
+
+if $dry_run; then
+  echo "would: node .agents/scripts/agents-index.mjs"
+elif command -v node >/dev/null 2>&1; then
+  node "$agents_dir/scripts/agents-index.mjs"
+else
+  echo "note: node not found; run 'node .agents/scripts/agents-index.mjs' later to create INDEX.md"
+fi
+
+if ! $dry_run && [ -n "$(git -C "$project_dir" status --porcelain -- .agents "${exclude_entries[@]}")" ]; then
+  fail "new files show in git status; check $exclude_file"
+fi
+
+echo "done. Nothing was staged or committed."
