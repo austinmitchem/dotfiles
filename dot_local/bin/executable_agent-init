@@ -12,6 +12,9 @@
 #   --dry-run          Print what would happen and change nothing.
 #   --claude           Also link CLAUDE.local.md -> .agents/AGENTS.md and
 #                      .claude/skills -> ../.agents/skills for Claude Code.
+#                      Windows programs cannot open symlinks that WSL creates,
+#                      so for a WSL project on a Windows drive these are a file
+#                      that imports .agents/AGENTS.md and a directory junction.
 #
 # Override the template location with AGENT_PROJECT_TEMPLATE.
 
@@ -46,6 +49,14 @@ if [ -z "$project_dir" ]; then
 fi
 project_dir="$(cd "$project_dir" && pwd)"
 git -C "$project_dir" rev-parse --git-dir >/dev/null 2>&1 || fail "$project_dir is not a git repository"
+
+# wslpath prints a drive letter for Windows drives and \\wsl.localhost for paths inside WSL.
+on_windows_drive=false
+if command -v wslpath >/dev/null 2>&1; then
+  case "$(wslpath -w "$project_dir")" in
+    [A-Za-z]:*) on_windows_drive=true ;;
+  esac
+fi
 
 agents_dir="$project_dir/.agents"
 if [ -e "$agents_dir" ] || [ -L "$agents_dir" ]; then
@@ -83,8 +94,23 @@ run mkdir -p "$agents_dir/artifacts" "$agents_dir/decisions" "$agents_dir/plans"
 for link in ${claude_links[@]+"${claude_links[@]}"}; do
   link_path="${link%%|*}"
   link_target="${link#*|}"
-  run mkdir -p "$(dirname "$project_dir/$link_path")"
-  run ln -s "$link_target" "$project_dir/$link_path"
+  link_dir="$(dirname "$project_dir/$link_path")"
+  run mkdir -p "$link_dir"
+  if ! $on_windows_drive; then
+    run ln -s "$link_target" "$project_dir/$link_path"
+  elif [ "$link_path" = "CLAUDE.local.md" ]; then
+    if $dry_run; then
+      echo "would: write '@$link_target' to $project_dir/$link_path"
+    else
+      printf '@%s\n' "$link_target" > "$project_dir/$link_path"
+    fi
+  elif $dry_run; then
+    echo "would: create a Windows junction from $project_dir/$link_path to $link_target"
+  else
+    # Relative paths avoid quoting problems in cmd.exe. The junction itself stores the full path.
+    (cd "$link_dir" && cmd.exe /d /c mklink /J "$(basename "$link_path")" "${link_target//\//\\}" </dev/null >/dev/null) ||
+      echo "warning: could not create the Windows junction $project_dir/$link_path" >&2
+  fi
 done
 
 # info/exclude lives in the common git directory, so it also covers worktrees.
