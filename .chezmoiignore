@@ -1,2 +1,14 @@
 Brewfile
 README.md
+scoopfile.json
+
+{{ if eq .chezmoi.os "windows" -}}
+# zsh is not used on Windows. PowerShell 7 and Git Bash take its place.
+.zshrc
+{{- else -}}
+# Windows only: the Git Bash config and the PowerShell profile.
+.bash_profile
+.bashrc
+Documents
+Documents/**
+{{- end }}

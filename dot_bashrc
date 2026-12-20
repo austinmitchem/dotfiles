@@ -1,0 +1,40 @@
+# Git Bash on Windows only (see .chezmoiignore).
+# Keeps Git Bash close to the zsh setup in .zshrc. It shares ~/.aliases and the Starship config.
+
+# Add ~/.local/bin to the PATH for user-installed binaries
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+
+# The rest only matters when typing at a prompt.
+[[ $- != *i* ]] && return
+
+# Prompt: Starship
+if command -v starship &>/dev/null; then
+    export STARSHIP_LOG=error
+    eval "$(starship init bash)"
+fi
+
+# fnm (Node version manager)
+if command -v fnm &>/dev/null; then
+    eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell bash)"
+fi
+
+# Default editor
+if command -v code &>/dev/null; then
+    export EDITOR="code --wait"
+fi
+
+# History
+HISTSIZE=50000
+HISTFILESIZE=50000
+HISTCONTROL=ignoreboth:erasedups
+shopt -s histappend
+
+# Source aliases
+[[ -f ~/.aliases ]] && source ~/.aliases
+
+# Local configurations
+[[ -f ~/.secrets.local ]] && source ~/.secrets.local
+[[ -f ~/.bashrc.local ]] && source ~/.bashrc.local

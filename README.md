@@ -1,8 +1,10 @@
 # dotfiles
 
-Shell, Git and prompt configuration for macOS, Linux and WSL, managed with [chezmoi](https://www.chezmoi.io/).
+Shell, Git and prompt configuration for macOS, Linux, WSL and Windows, managed with [chezmoi](https://www.chezmoi.io/).
 
 ## Set up a new machine
+
+For Windows itself (not WSL), skip to [Set up a Windows machine](#set-up-a-windows-machine).
 
 Run this in a terminal:
 
@@ -26,6 +28,58 @@ The command downloads chezmoi to `~/.local/bin`, clones this repo and applies it
 When it finishes, open a new terminal to start zsh. On WSL, close the terminal or run `wsl --shutdown` from Windows first. The first launch takes a few seconds while the zsh plugins download.
 
 Homebrew also installs chezmoi, so the copy in `~/.local/bin` can be deleted afterwards.
+
+## Set up a Windows machine
+
+Windows gets its own clone of this repo, separate from the one in WSL. The two stay in step through GitHub.
+
+Open "Windows PowerShell" from the Start menu and run these one at a time. The first allows local scripts to run, the second installs [Scoop](https://scoop.sh/), the Windows counterpart of Homebrew.
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+```powershell
+Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+```
+
+```powershell
+scoop install git chezmoi
+```
+
+```powershell
+chezmoi init --apply austinmitchem
+```
+
+On a machine that already has a `.gitconfig` or other dotfiles, run `chezmoi init austinmitchem` and `chezmoi diff` first to see what `chezmoi apply` would replace.
+
+In order, the last command:
+
+1. Installs everything in the [scoopfile](scoopfile.json), including PowerShell 7 and the Meslo Nerd Font.
+2. Writes the dotfiles: the PowerShell 7 profile, the Git Bash config, the Git config and the Starship prompt.
+
+### Finish in Windows Terminal
+
+Windows Terminal settings are not managed here. Open its settings (`Ctrl+,`) and:
+
+1. Under Startup, set the default profile to "PowerShell". That is PowerShell 7; "Windows PowerShell" is the old one that ships with Windows. If it is not listed, restart Windows Terminal, or add a profile with the command line `pwsh.exe`.
+2. Under Profiles, Defaults, Appearance, set the font face to one of the "MesloLG Nerd Font" faces.
+3. Add a profile named "Git Bash" with the command line `%USERPROFILE%\scoop\apps\git\current\bin\bash.exe --login -i` and the starting directory `%USERPROFILE%`.
+
+### Which shell to use
+
+| Shell | Use it for |
+|---|---|
+| PowerShell 7 | Day-to-day work. It has the same prompt, the same aliases as `~/.aliases`, and suggestions from history as you type (right arrow accepts). |
+| Git Bash | Running bash scripts against Windows files and programs. It reads `~/.aliases` directly. |
+| WSL | Linux work. It has its own home folder and its own clone of this repo. |
+
+Things that differ from macOS and Linux:
+
+- Typing `bash` in PowerShell opens WSL, not Git Bash. Use the Git Bash profile, or run `git-bash`.
+- The same folder is `C:\Users\you` in PowerShell, `/c/Users/you` in Git Bash and `/mnt/c/Users/you` in WSL.
+- For a repo on the `C:` drive, use Git from PowerShell or Git Bash. Git inside WSL is slow there and reads the WSL config.
+- Machine-specific PowerShell settings go in `~/.profile.local.ps1`, the counterpart of `~/.zshrc.local`.
 
 ## Set up Git
 

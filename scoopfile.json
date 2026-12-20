@@ -1,0 +1,16 @@
+{
+  "buckets": [
+    { "Name": "main", "Source": "https://github.com/ScoopInstaller/Main" },
+    { "Name": "nerd-fonts", "Source": "https://github.com/matthewjberger/scoop-nerd-fonts" }
+  ],
+  "apps": [
+    { "Name": "chezmoi", "Source": "main" },
+    { "Name": "fnm", "Source": "main" },
+    { "Name": "git", "Source": "main" },
+    { "Name": "jq", "Source": "main" },
+    { "Name": "pwsh", "Source": "main" },
+    { "Name": "starship", "Source": "main" },
+    { "Name": "yq", "Source": "main" },
+    { "Name": "Meslo-NF", "Source": "nerd-fonts" }
+  ]
+}

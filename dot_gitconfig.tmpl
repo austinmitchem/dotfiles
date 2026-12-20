@@ -53,6 +53,11 @@
 [core]
 	excludesfile = ~/.gitignore
 	editor = code --wait --new-window
+{{- if eq .chezmoi.os "windows" }}
+	# Git for Windows defaults to autocrlf = true, which checks files out with CRLF.
+	autocrlf = input
+	longpaths = true
+{{- end }}
 
 [checkout]
 	defaultRemote = origin

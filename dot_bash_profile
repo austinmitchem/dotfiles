@@ -1,0 +1,3 @@
+# Git Bash on Windows only (see .chezmoiignore).
+# Git Bash starts as a login shell, which reads this file and not .bashrc.
+[[ -f ~/.bashrc ]] && source ~/.bashrc

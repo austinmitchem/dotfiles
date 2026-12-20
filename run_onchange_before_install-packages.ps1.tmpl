@@ -1,0 +1,33 @@
+{{- if eq .chezmoi.os "windows" -}}
+# Installs Scoop (Windows) if missing, then everything in the scoopfile.
+# scoopfile.json hash, so a change to the list runs this again: {{ include "scoopfile.json" | sha256sum }}
+
+$ErrorActionPreference = 'Stop'
+
+$scoopFile = '{{ .chezmoi.sourceDir }}/scoopfile.json'
+
+function Write-Log {
+    param([string]$Message)
+    Write-Host "[packages] $Message" -ForegroundColor Blue
+}
+
+# 1. Install Scoop if missing.
+if (Get-Command scoop -ErrorAction SilentlyContinue) {
+    Write-Log 'Scoop already installed.'
+} else {
+    Write-Log 'Installing Scoop...'
+    Invoke-RestMethod -Uri 'https://get.scoop.sh' | Invoke-Expression
+    # A fresh install is not on PATH in this session yet.
+    $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+}
+
+# 2. Scoop needs git before it can add buckets.
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Log 'Installing git...'
+    scoop install git
+}
+
+# 3. Install everything in the scoopfile. Apps that are already installed are skipped.
+Write-Log 'Running scoop import...'
+scoop import $scoopFile
+{{ end -}}
